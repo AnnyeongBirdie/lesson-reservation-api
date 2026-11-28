@@ -18,8 +18,6 @@ import io.github.annyeongbirdie.lessonreservation.enrollment.EnrollmentRepositor
 @Service
 public class LessonService {
 
-	private static final int BUFFER_MINUTES = 10;
-
 	private final LessonRepository lessonRepository;
 	private final LessonHistoryRepository historyRepository;
 	private final EnrollmentRepository enrollmentRepository;
@@ -169,14 +167,18 @@ public class LessonService {
 	 */
 	private void validateNoOverlap(LocalDateTime start, LessonType type, Long excludeLessonId) {
 		LocalDateTime end = start.plus(type.duration());
+		// DB에서 후보를 좁힌 다음, 판단은 OverlapPolicy 한 곳에서 한다 (빈 시간 조회와 같은 식)
 		boolean overlaps = lessonRepository.findOverlapping(LessonStatus.BOOKED,
-				start.minusMinutes(BUFFER_MINUTES), end.plusMinutes(BUFFER_MINUTES)).stream()
-				.anyMatch(other -> !other.getId().equals(excludeLessonId));
+				start.minus(OverlapPolicy.LESSON_BUFFER), end.plus(OverlapPolicy.LESSON_BUFFER)).stream()
+				.filter(other -> !other.getId().equals(excludeLessonId))
+				.anyMatch(other -> OverlapPolicy.conflictsWithLesson(start, end, other.getStartAt(), other.getEndAt()));
 		if (overlaps) {
 			throw new ApiException(ErrorCode.LESSON_OVERLAP);
 		}
 		// 차단 시간과는 buffer 없이 비교한다. 이유(메모)는 알리지 않는다.
-		if (!blockRepository.findOverlapping(start, end).isEmpty()) {
+		boolean blocked = blockRepository.findOverlapping(start, end).stream()
+				.anyMatch(block -> OverlapPolicy.conflictsWithBlock(start, end, block.getStartAt(), block.getEndAt()));
+		if (blocked) {
 			throw new ApiException(ErrorCode.TIME_UNAVAILABLE);
 		}
 	}
