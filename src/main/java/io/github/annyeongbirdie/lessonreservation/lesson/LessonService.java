@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.annyeongbirdie.lessonreservation.block.BlockedPeriodRepository;
 import io.github.annyeongbirdie.lessonreservation.common.ApiException;
 import io.github.annyeongbirdie.lessonreservation.common.ErrorCode;
 import io.github.annyeongbirdie.lessonreservation.enrollment.Enrollment;
@@ -22,13 +23,15 @@ public class LessonService {
 	private final LessonRepository lessonRepository;
 	private final LessonHistoryRepository historyRepository;
 	private final EnrollmentRepository enrollmentRepository;
+	private final BlockedPeriodRepository blockRepository;
 	private final Clock clock;
 
 	public LessonService(LessonRepository lessonRepository, LessonHistoryRepository historyRepository,
-			EnrollmentRepository enrollmentRepository, Clock clock) {
+			EnrollmentRepository enrollmentRepository, BlockedPeriodRepository blockRepository, Clock clock) {
 		this.lessonRepository = lessonRepository;
 		this.historyRepository = historyRepository;
 		this.enrollmentRepository = enrollmentRepository;
+		this.blockRepository = blockRepository;
 		this.clock = clock;
 	}
 
@@ -160,7 +163,10 @@ public class LessonService {
 		}
 	}
 
-	/** 다른 예약 수업과 겹치거나 10분 buffer를 침범하면 409. excludeLessonId는 일시 변경 때 자기 자신. */
+	/**
+	 * 다른 예약 수업과 겹치거나 10분 buffer를 침범하면 409 LESSON_OVERLAP.
+	 * 예약 차단 시간과 겹치면 409 TIME_UNAVAILABLE. excludeLessonId는 일시 변경 때 자기 자신.
+	 */
 	private void validateNoOverlap(LocalDateTime start, LessonType type, Long excludeLessonId) {
 		LocalDateTime end = start.plus(type.duration());
 		boolean overlaps = lessonRepository.findOverlapping(LessonStatus.BOOKED,
@@ -168,6 +174,10 @@ public class LessonService {
 				.anyMatch(other -> !other.getId().equals(excludeLessonId));
 		if (overlaps) {
 			throw new ApiException(ErrorCode.LESSON_OVERLAP);
+		}
+		// 차단 시간과는 buffer 없이 비교한다. 이유(메모)는 알리지 않는다.
+		if (!blockRepository.findOverlapping(start, end).isEmpty()) {
+			throw new ApiException(ErrorCode.TIME_UNAVAILABLE);
 		}
 	}
 

@@ -18,7 +18,12 @@ public enum ErrorCode {
 	LESSON_NOT_BOOKED(HttpStatus.CONFLICT, "예약 상태인 수업만 처리할 수 있습니다."),
 	LESSON_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 수업은 취소하거나 일정을 바꿀 수 없습니다."),
 	LESSON_NOT_STARTED(HttpStatus.CONFLICT, "아직 시작하지 않은 수업은 완료나 무단 결석으로 표시할 수 없습니다."),
-	RESCHEDULE_DEADLINE_PASSED(HttpStatus.CONFLICT, "원래 수업의 마감(전날 18:00, 한국 시간)이 지나 일정을 바꿀 수 없습니다. 취소로 처리해 주세요.");
+	RESCHEDULE_DEADLINE_PASSED(HttpStatus.CONFLICT, "원래 수업의 마감(전날 18:00, 한국 시간)이 지나 일정을 바꿀 수 없습니다. 취소로 처리해 주세요."),
+	TIME_UNAVAILABLE(HttpStatus.CONFLICT, "예약할 수 없는 시간입니다."),
+	INVALID_BLOCK_PERIOD(HttpStatus.BAD_REQUEST, "차단 시간은 10분 단위이고, 시작이 끝보다 앞서야 합니다."),
+	BLOCK_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "겹치는 수업을 취소하려면 학생에게 보일 취소 사유가 필요합니다."),
+	BLOCK_CONFLICTS_WITH_LESSONS(HttpStatus.CONFLICT, "이 시간에 예약된 수업이 있습니다. 먼저 처리하거나, 강사 사정 취소 옵션(cancelConflictingLessons)을 쓰세요."),
+	BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 시간을 찾을 수 없습니다.");
 
 	private final HttpStatus status;
 	private final String message;

@@ -36,7 +36,8 @@ public record LessonResponse(
 				toSeoul(lesson.getCancelledAt()));
 	}
 
-	static OffsetDateTime toSeoul(LocalDateTime seoulTime) {
+	/** 서울 시간(LocalDateTime) → +09:00이 붙은 OffsetDateTime. 다른 패키지(block)의 응답에서도 쓴다. */
+	public static OffsetDateTime toSeoul(LocalDateTime seoulTime) {
 		return seoulTime == null ? null : seoulTime.atZone(BookingTimePolicy.SEOUL).toOffsetDateTime();
 	}
 

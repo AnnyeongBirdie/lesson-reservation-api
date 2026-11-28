@@ -13,7 +13,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ApiException.class)
 	public ResponseEntity<ErrorResponse> handleApiException(ApiException e) {
 		ErrorCode code = e.getErrorCode();
-		return ResponseEntity.status(code.status()).body(ErrorResponse.of(code));
+		return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, e.getDetails()));
 	}
 
 	/** JSON 형식 오류, 시간대 없는 시각 등 읽을 수 없는 요청 */
