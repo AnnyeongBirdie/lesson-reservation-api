@@ -1,5 +1,6 @@
 package io.github.annyeongbirdie.lessonreservation.lesson;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -16,17 +17,27 @@ public record LessonResponse(
 		@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX", timezone = "Asia/Seoul") OffsetDateTime startAt,
 		@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX", timezone = "Asia/Seoul") OffsetDateTime endAt,
 		LessonStatus status,
-		boolean charged) {
+		boolean charged,
+		CancelledBy cancelledBy,
+		String cancelReason,
+		@JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ssXXX", timezone = "Asia/Seoul") OffsetDateTime cancelledAt) {
 
 	public static LessonResponse from(Lesson lesson) {
 		return new LessonResponse(
 				lesson.getId(),
 				lesson.getEnrollment().getId(),
 				lesson.getEnrollment().getLessonType(),
-				lesson.getStartAt().atZone(BookingTimePolicy.SEOUL).toOffsetDateTime(),
-				lesson.getEndAt().atZone(BookingTimePolicy.SEOUL).toOffsetDateTime(),
+				toSeoul(lesson.getStartAt()),
+				toSeoul(lesson.getEndAt()),
 				lesson.getStatus(),
-				lesson.isCharged());
+				lesson.isCharged(),
+				lesson.getCancelledBy(),
+				lesson.getCancelReason(),
+				toSeoul(lesson.getCancelledAt()));
+	}
+
+	static OffsetDateTime toSeoul(LocalDateTime seoulTime) {
+		return seoulTime == null ? null : seoulTime.atZone(BookingTimePolicy.SEOUL).toOffsetDateTime();
 	}
 
 }

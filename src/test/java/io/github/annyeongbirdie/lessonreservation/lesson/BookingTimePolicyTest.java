@@ -287,4 +287,36 @@ class BookingTimePolicyTest {
 		assertThat(BookingTimePolicy.fitsInBookingHours(lessonStart, LessonType.PHONE_30)).isFalse();
 	}
 
+	@Test
+	@DisplayName("취소 차감: 학생이 마감 전(전날 17:59:59) 취소 → 차감 없음")
+	void chargedOnCancel_studentBeforeDeadline_notCharged() {
+		LocalDateTime lessonStart = LocalDateTime.of(2026, 11, 25, 10, 0); // 수요일 10:00
+
+		assertThat(BookingTimePolicy.isChargedOnCancel(CancelledBy.STUDENT, lessonStart, seoul(2026, 11, 24, 17, 59, 59))).isFalse();
+	}
+
+	@Test
+	@DisplayName("취소 차감: 학생이 마감 정각(전날 18:00:00) 취소 → 차감 없음")
+	void chargedOnCancel_studentAtDeadline_notCharged() {
+		LocalDateTime lessonStart = LocalDateTime.of(2026, 11, 25, 10, 0);
+
+		assertThat(BookingTimePolicy.isChargedOnCancel(CancelledBy.STUDENT, lessonStart, seoul(2026, 11, 24, 18, 0, 0))).isFalse();
+	}
+
+	@Test
+	@DisplayName("취소 차감: 학생이 마감 후(전날 18:00:01) 취소 → 차감")
+	void chargedOnCancel_studentAfterDeadline_charged() {
+		LocalDateTime lessonStart = LocalDateTime.of(2026, 11, 25, 10, 0);
+
+		assertThat(BookingTimePolicy.isChargedOnCancel(CancelledBy.STUDENT, lessonStart, seoul(2026, 11, 24, 18, 0, 1))).isTrue();
+	}
+
+	@Test
+	@DisplayName("취소 차감: 강사 사정 취소는 마감 후여도 차감 없음")
+	void chargedOnCancel_teacherAfterDeadline_notCharged() {
+		LocalDateTime lessonStart = LocalDateTime.of(2026, 11, 25, 10, 0);
+
+		assertThat(BookingTimePolicy.isChargedOnCancel(CancelledBy.TEACHER, lessonStart, seoul(2026, 11, 25, 9, 0, 0))).isFalse();
+	}
+
 }

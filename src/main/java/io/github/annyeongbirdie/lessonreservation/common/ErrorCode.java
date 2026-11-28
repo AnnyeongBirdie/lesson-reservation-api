@@ -10,10 +10,13 @@ public enum ErrorCode {
 	NOT_A_WEEKDAY(HttpStatus.BAD_REQUEST, "평일(월–금)에만 예약할 수 있습니다."),
 	OUTSIDE_BOOKING_HOURS(HttpStatus.BAD_REQUEST, "예약 가능 시간(09:00–13:00, 21:00–23:00, 한국 시간) 안에서 끝나야 합니다."),
 	PAST_DEADLINE(HttpStatus.BAD_REQUEST, "예약 마감(수업 전날 18:00, 한국 시간)이 지났습니다."),
+	STUDENT_NOT_FOUND(HttpStatus.NOT_FOUND, "학생을 찾을 수 없습니다."),
 	ENROLLMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "수강 등록을 찾을 수 없습니다."),
 	LESSON_NOT_FOUND(HttpStatus.NOT_FOUND, "수업을 찾을 수 없습니다."),
 	LESSON_OVERLAP(HttpStatus.CONFLICT, "다른 수업과 시간이 겹치거나 수업 사이 10분 간격이 부족합니다."),
-	NO_LESSONS_LEFT(HttpStatus.CONFLICT, "이 수강 등록의 회차를 모두 사용했습니다.");
+	NO_LESSONS_LEFT(HttpStatus.CONFLICT, "이 수강 등록의 회차를 모두 사용했습니다."),
+	LESSON_NOT_BOOKED(HttpStatus.CONFLICT, "예약 상태인 수업만 처리할 수 있습니다."),
+	LESSON_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 수업은 취소할 수 없습니다.");
 
 	private final HttpStatus status;
 	private final String message;

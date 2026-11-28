@@ -16,7 +16,7 @@ import jakarta.persistence.ManyToOne;
 
 /**
  * 수업 한 건. 시각은 모두 서울 시간.
- * 취소는 삭제하지 않고 상태만 바꾼다 (취소 기능은 다음 단계).
+ * 취소는 삭제하지 않고 상태만 바꾼다.
  */
 @Entity
 public class Lesson {
@@ -43,6 +43,16 @@ public class Lesson {
 	@Column(nullable = false)
 	private boolean charged;
 
+	@Enumerated(EnumType.STRING)
+	@Column(length = 10)
+	private CancelledBy cancelledBy;
+
+	@Column(length = 255)
+	private String cancelReason;
+
+	/** 마감·30분 규칙 판단의 근거 (서울 시간) */
+	private LocalDateTime cancelledAt;
+
 	@Column(length = 255)
 	private String memo;
 
@@ -60,6 +70,21 @@ public class Lesson {
 		this.status = LessonStatus.BOOKED;
 		this.charged = false;
 		this.createdAt = createdAt;
+	}
+
+	/**
+	 * 취소. 삭제하지 않고 상태만 바꾼다. 예약 상태(BOOKED)일 때만 가능.
+	 * 차감 여부는 규칙(BookingTimePolicy)이 정해서 넘긴다.
+	 */
+	public void cancel(CancelledBy by, String reason, LocalDateTime at, boolean chargedOnCancel) {
+		if (status != LessonStatus.BOOKED) {
+			throw new IllegalStateException("예약 상태가 아닌 수업은 취소할 수 없다: " + status);
+		}
+		this.status = LessonStatus.CANCELLED;
+		this.cancelledBy = by;
+		this.cancelReason = reason;
+		this.cancelledAt = at;
+		this.charged = chargedOnCancel;
 	}
 
 	public Long getId() {
@@ -84,6 +109,18 @@ public class Lesson {
 
 	public boolean isCharged() {
 		return charged;
+	}
+
+	public CancelledBy getCancelledBy() {
+		return cancelledBy;
+	}
+
+	public String getCancelReason() {
+		return cancelReason;
+	}
+
+	public LocalDateTime getCancelledAt() {
+		return cancelledAt;
 	}
 
 	public String getMemo() {

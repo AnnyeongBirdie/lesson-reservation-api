@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +20,14 @@ public class LessonService {
 	private static final int BUFFER_MINUTES = 10;
 
 	private final LessonRepository lessonRepository;
+	private final LessonHistoryRepository historyRepository;
 	private final EnrollmentRepository enrollmentRepository;
 	private final Clock clock;
 
-	public LessonService(LessonRepository lessonRepository, EnrollmentRepository enrollmentRepository, Clock clock) {
+	public LessonService(LessonRepository lessonRepository, LessonHistoryRepository historyRepository,
+			EnrollmentRepository enrollmentRepository, Clock clock) {
 		this.lessonRepository = lessonRepository;
+		this.historyRepository = historyRepository;
 		this.enrollmentRepository = enrollmentRepository;
 		this.clock = clock;
 	}
@@ -63,16 +67,52 @@ public class LessonService {
 			throw new ApiException(ErrorCode.LESSON_OVERLAP);
 		}
 
-		LocalDateTime createdAt = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
-		Lesson saved = lessonRepository.save(new Lesson(enrollment, start, createdAt));
+		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
+		Lesson saved = lessonRepository.save(new Lesson(enrollment, start, nowInSeoul));
+		historyRepository.save(new LessonHistory(saved, LessonAction.BOOKED, null, start.toString(), null, nowInSeoul));
 		return LessonResponse.from(saved);
+	}
+
+	/**
+	 * 취소. 예약 상태(BOOKED)이고 아직 시작 전인 수업만.
+	 * 차감: 학생이 마감(전날 18:00) 후 취소하면 차감. 마감 전 학생 취소, 강사 사정 취소는 차감 없음.
+	 */
+	@Transactional
+	public LessonResponse cancel(Long lessonId, CancelledBy cancelledBy, String reason) {
+		Lesson lesson = findLesson(lessonId);
+		Instant now = clock.instant();
+		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
+
+		if (lesson.getStatus() != LessonStatus.BOOKED) {
+			throw new ApiException(ErrorCode.LESSON_NOT_BOOKED);
+		}
+		if (!nowInSeoul.isBefore(lesson.getStartAt())) {
+			throw new ApiException(ErrorCode.LESSON_ALREADY_STARTED);
+		}
+
+		boolean charged = BookingTimePolicy.isChargedOnCancel(cancelledBy, lesson.getStartAt(), now);
+		lesson.cancel(cancelledBy, reason, nowInSeoul, charged);
+		historyRepository.save(new LessonHistory(lesson, LessonAction.CANCELLED, LessonStatus.BOOKED.name(),
+				"CANCELLED by " + cancelledBy + ", charged=" + charged, reason, nowInSeoul));
+		return LessonResponse.from(lesson);
 	}
 
 	@Transactional(readOnly = true)
 	public LessonResponse get(Long lessonId) {
-		Lesson lesson = lessonRepository.findById(lessonId)
+		return LessonResponse.from(findLesson(lessonId)); // 트랜잭션 안에서 DTO로 옮긴다 → LAZY 연관도 안전하게 읽힌다
+	}
+
+	@Transactional(readOnly = true)
+	public List<LessonHistoryResponse> history(Long lessonId) {
+		findLesson(lessonId); // 없는 수업이면 404
+		return historyRepository.findByLessonIdOrderByIdAsc(lessonId).stream()
+				.map(LessonHistoryResponse::from)
+				.toList();
+	}
+
+	private Lesson findLesson(Long lessonId) {
+		return lessonRepository.findById(lessonId)
 				.orElseThrow(() -> new ApiException(ErrorCode.LESSON_NOT_FOUND));
-		return LessonResponse.from(lesson); // 트랜잭션 안에서 DTO로 옮긴다 → LAZY 연관도 안전하게 읽힌다
 	}
 
 }

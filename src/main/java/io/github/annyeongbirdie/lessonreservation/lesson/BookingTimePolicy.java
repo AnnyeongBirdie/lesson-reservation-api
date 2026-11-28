@@ -62,6 +62,17 @@ public final class BookingTimePolicy {
 		return !now.isAfter(deadlineInstant); // "18:00까지(포함)" = now <= 마감
 	}
 
+	/**
+	 * 취소할 때 수강 횟수에서 차감하는가.
+	 * 학생이 마감(전날 18:00) 후에 취소하면 차감. 마감 전 학생 취소와 강사 사정 취소는 차감하지 않는다.
+	 */
+	public static boolean isChargedOnCancel(CancelledBy cancelledBy, LocalDateTime lessonStart, Instant now) {
+		if (cancelledBy == CancelledBy.TEACHER) {
+			return false;
+		}
+		return !isBeforeDeadline(lessonStart, now);
+	}
+
 	/** [start, end]가 [windowStart, windowEnd] 안에 있는가. 양 끝 포함. */
 	private static boolean fitsIn(LocalTime start, LocalTime end, LocalTime windowStart, LocalTime windowEnd) {
 		return !start.isBefore(windowStart) && !end.isAfter(windowEnd);
