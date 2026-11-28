@@ -41,31 +41,14 @@ public class LessonService {
 		Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
 				.orElseThrow(() -> new ApiException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
-		LocalDateTime start = requestedStart.atZoneSameInstant(BookingTimePolicy.SEOUL).toLocalDateTime();
-		LessonType type = enrollment.getLessonType();
+		LocalDateTime start = toSeoul(requestedStart);
 		Instant now = clock.instant();
 
-		if (!BookingTimePolicy.isOnTenMinuteStep(start)) {
-			throw new ApiException(ErrorCode.INVALID_START_TIME);
-		}
-		if (!BookingTimePolicy.isWeekday(start.toLocalDate())) {
-			throw new ApiException(ErrorCode.NOT_A_WEEKDAY);
-		}
-		if (!BookingTimePolicy.fitsInBookingHours(start, type)) {
-			throw new ApiException(ErrorCode.OUTSIDE_BOOKING_HOURS);
-		}
-		if (!BookingTimePolicy.isBeforeDeadline(start, now)) {
-			throw new ApiException(ErrorCode.PAST_DEADLINE);
-		}
+		validateSlotRules(start, enrollment.getLessonType(), now);
 		if (lessonRepository.countUsedLessons(enrollmentId) >= enrollment.getTotalLessons()) {
 			throw new ApiException(ErrorCode.NO_LESSONS_LEFT);
 		}
-		LocalDateTime end = start.plus(type.duration());
-		boolean overlaps = !lessonRepository.findOverlapping(LessonStatus.BOOKED,
-				start.minusMinutes(BUFFER_MINUTES), end.plusMinutes(BUFFER_MINUTES)).isEmpty();
-		if (overlaps) {
-			throw new ApiException(ErrorCode.LESSON_OVERLAP);
-		}
+		validateNoOverlap(start, enrollment.getLessonType(), null);
 
 		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
 		Lesson saved = lessonRepository.save(new Lesson(enrollment, start, nowInSeoul));
@@ -97,6 +80,57 @@ public class LessonService {
 		return LessonResponse.from(lesson);
 	}
 
+	/**
+	 * 일시 변경. 원래 수업의 마감 전에만 가능하고 차감하지 않는다.
+	 * 새 시각은 새 예약과 같은 규칙(10분 단위, 평일, 시간대, 새 날짜의 마감, 겹침·buffer)을 지킨다.
+	 * 겹침 검사에서 자기 자신은 뺀다 (같은 날 30분 미루기 같은 경우).
+	 */
+	@Transactional
+	public LessonResponse reschedule(Long lessonId, OffsetDateTime requestedStart) {
+		Lesson lesson = findLesson(lessonId);
+		Instant now = clock.instant();
+		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
+
+		if (lesson.getStatus() != LessonStatus.BOOKED) {
+			throw new ApiException(ErrorCode.LESSON_NOT_BOOKED);
+		}
+		if (!nowInSeoul.isBefore(lesson.getStartAt())) {
+			throw new ApiException(ErrorCode.LESSON_ALREADY_STARTED);
+		}
+		if (!BookingTimePolicy.isBeforeDeadline(lesson.getStartAt(), now)) {
+			throw new ApiException(ErrorCode.RESCHEDULE_DEADLINE_PASSED);
+		}
+
+		LocalDateTime newStart = toSeoul(requestedStart);
+		LessonType type = lesson.getEnrollment().getLessonType();
+		validateSlotRules(newStart, type, now);
+		validateNoOverlap(newStart, type, lesson.getId());
+
+		LocalDateTime oldStart = lesson.getStartAt();
+		lesson.reschedule(newStart);
+		historyRepository.save(new LessonHistory(lesson, LessonAction.RESCHEDULED, oldStart.toString(),
+				newStart.toString(), null, nowInSeoul));
+		return LessonResponse.from(lesson);
+	}
+
+	/** 완료 표시 (관리자). 시작한 수업만. 차감. */
+	@Transactional
+	public LessonResponse complete(Long lessonId) {
+		Lesson lesson = findStartedBookedLesson(lessonId);
+		lesson.complete();
+		saveHistory(lesson, LessonAction.COMPLETED);
+		return LessonResponse.from(lesson);
+	}
+
+	/** 무단 결석 표시 (관리자만). 시작한 수업만. 차감. */
+	@Transactional
+	public LessonResponse markNoShow(Long lessonId) {
+		Lesson lesson = findStartedBookedLesson(lessonId);
+		lesson.markNoShow();
+		saveHistory(lesson, LessonAction.NO_SHOW);
+		return LessonResponse.from(lesson);
+	}
+
 	@Transactional(readOnly = true)
 	public LessonResponse get(Long lessonId) {
 		return LessonResponse.from(findLesson(lessonId)); // 트랜잭션 안에서 DTO로 옮긴다 → LAZY 연관도 안전하게 읽힌다
@@ -108,6 +142,55 @@ public class LessonService {
 		return historyRepository.findByLessonIdOrderByIdAsc(lessonId).stream()
 				.map(LessonHistoryResponse::from)
 				.toList();
+	}
+
+	/** 시간 규칙: 10분 단위(400) → 평일(400) → 시간대(400) → 마감(400) */
+	private void validateSlotRules(LocalDateTime start, LessonType type, Instant now) {
+		if (!BookingTimePolicy.isOnTenMinuteStep(start)) {
+			throw new ApiException(ErrorCode.INVALID_START_TIME);
+		}
+		if (!BookingTimePolicy.isWeekday(start.toLocalDate())) {
+			throw new ApiException(ErrorCode.NOT_A_WEEKDAY);
+		}
+		if (!BookingTimePolicy.fitsInBookingHours(start, type)) {
+			throw new ApiException(ErrorCode.OUTSIDE_BOOKING_HOURS);
+		}
+		if (!BookingTimePolicy.isBeforeDeadline(start, now)) {
+			throw new ApiException(ErrorCode.PAST_DEADLINE);
+		}
+	}
+
+	/** 다른 예약 수업과 겹치거나 10분 buffer를 침범하면 409. excludeLessonId는 일시 변경 때 자기 자신. */
+	private void validateNoOverlap(LocalDateTime start, LessonType type, Long excludeLessonId) {
+		LocalDateTime end = start.plus(type.duration());
+		boolean overlaps = lessonRepository.findOverlapping(LessonStatus.BOOKED,
+				start.minusMinutes(BUFFER_MINUTES), end.plusMinutes(BUFFER_MINUTES)).stream()
+				.anyMatch(other -> !other.getId().equals(excludeLessonId));
+		if (overlaps) {
+			throw new ApiException(ErrorCode.LESSON_OVERLAP);
+		}
+	}
+
+	private Lesson findStartedBookedLesson(Long lessonId) {
+		Lesson lesson = findLesson(lessonId);
+		if (lesson.getStatus() != LessonStatus.BOOKED) {
+			throw new ApiException(ErrorCode.LESSON_NOT_BOOKED);
+		}
+		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(clock.instant(), BookingTimePolicy.SEOUL);
+		if (nowInSeoul.isBefore(lesson.getStartAt())) {
+			throw new ApiException(ErrorCode.LESSON_NOT_STARTED);
+		}
+		return lesson;
+	}
+
+	private void saveHistory(Lesson lesson, LessonAction action) {
+		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(clock.instant(), BookingTimePolicy.SEOUL);
+		historyRepository.save(new LessonHistory(lesson, action, LessonStatus.BOOKED.name(),
+				lesson.getStatus() + ", charged=" + lesson.isCharged(), null, nowInSeoul));
+	}
+
+	private static LocalDateTime toSeoul(OffsetDateTime time) {
+		return time.atZoneSameInstant(BookingTimePolicy.SEOUL).toLocalDateTime();
 	}
 
 	private Lesson findLesson(Long lessonId) {

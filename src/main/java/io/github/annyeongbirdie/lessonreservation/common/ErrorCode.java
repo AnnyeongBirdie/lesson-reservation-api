@@ -16,7 +16,9 @@ public enum ErrorCode {
 	LESSON_OVERLAP(HttpStatus.CONFLICT, "다른 수업과 시간이 겹치거나 수업 사이 10분 간격이 부족합니다."),
 	NO_LESSONS_LEFT(HttpStatus.CONFLICT, "이 수강 등록의 회차를 모두 사용했습니다."),
 	LESSON_NOT_BOOKED(HttpStatus.CONFLICT, "예약 상태인 수업만 처리할 수 있습니다."),
-	LESSON_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 수업은 취소할 수 없습니다.");
+	LESSON_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 수업은 취소하거나 일정을 바꿀 수 없습니다."),
+	LESSON_NOT_STARTED(HttpStatus.CONFLICT, "아직 시작하지 않은 수업은 완료나 무단 결석으로 표시할 수 없습니다."),
+	RESCHEDULE_DEADLINE_PASSED(HttpStatus.CONFLICT, "원래 수업의 마감(전날 18:00, 한국 시간)이 지나 일정을 바꿀 수 없습니다. 취소로 처리해 주세요.");
 
 	private final HttpStatus status;
 	private final String message;

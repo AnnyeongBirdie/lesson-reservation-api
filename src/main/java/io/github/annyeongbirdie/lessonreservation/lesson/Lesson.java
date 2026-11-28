@@ -77,14 +77,39 @@ public class Lesson {
 	 * 차감 여부는 규칙(BookingTimePolicy)이 정해서 넘긴다.
 	 */
 	public void cancel(CancelledBy by, String reason, LocalDateTime at, boolean chargedOnCancel) {
-		if (status != LessonStatus.BOOKED) {
-			throw new IllegalStateException("예약 상태가 아닌 수업은 취소할 수 없다: " + status);
-		}
+		requireBooked();
 		this.status = LessonStatus.CANCELLED;
 		this.cancelledBy = by;
 		this.cancelReason = reason;
 		this.cancelledAt = at;
 		this.charged = chargedOnCancel;
+	}
+
+	/** 완료 표시 (관리자). 수강 횟수에서 차감한다. */
+	public void complete() {
+		requireBooked();
+		this.status = LessonStatus.COMPLETED;
+		this.charged = true;
+	}
+
+	/** 무단 결석 표시 (관리자). 수강 횟수에서 차감한다. 나중에 소명하면 강사 재량 보강(지원 후 구현). */
+	public void markNoShow() {
+		requireBooked();
+		this.status = LessonStatus.NO_SHOW;
+		this.charged = true;
+	}
+
+	/** 일시 변경. 끝나는 시각은 수업 길이로 다시 계산한다. 차감 없음. */
+	public void reschedule(LocalDateTime newStart) {
+		requireBooked();
+		this.startAt = newStart;
+		this.endAt = newStart.plus(enrollment.getLessonType().duration());
+	}
+
+	private void requireBooked() {
+		if (status != LessonStatus.BOOKED) {
+			throw new IllegalStateException("예약 상태가 아닌 수업이다: " + status);
+		}
 	}
 
 	public Long getId() {

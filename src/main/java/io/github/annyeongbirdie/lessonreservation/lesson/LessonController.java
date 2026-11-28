@@ -38,6 +38,23 @@ public class LessonController {
 		return lessonService.cancel(id, request.cancelledBy(), request.reason());
 	}
 
+	@PatchMapping("/api/lessons/{id}/reschedule")
+	public LessonResponse reschedule(@PathVariable Long id, @Valid @RequestBody RescheduleLessonRequest request) {
+		return lessonService.reschedule(id, request.startAt());
+	}
+
+	/** 완료 표시: 관리자만 */
+	@PatchMapping("/api/admin/lessons/{id}/complete")
+	public LessonResponse complete(@PathVariable Long id) {
+		return lessonService.complete(id);
+	}
+
+	/** 무단 결석 표시: 관리자만 */
+	@PatchMapping("/api/admin/lessons/{id}/no-show")
+	public LessonResponse noShow(@PathVariable Long id) {
+		return lessonService.markNoShow(id);
+	}
+
 	/** 마리만 보는 내부 기록 */
 	@GetMapping("/api/admin/lessons/{id}/history")
 	public List<LessonHistoryResponse> history(@PathVariable Long id) {
