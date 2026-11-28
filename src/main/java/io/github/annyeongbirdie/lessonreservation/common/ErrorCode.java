@@ -1,0 +1,34 @@
+package io.github.annyeongbirdie.lessonreservation.common;
+
+import org.springframework.http.HttpStatus;
+
+/** API 오류 코드. 400 = 요청 값이 잘못됨, 404 = 대상 없음, 409 = 값은 맞지만 지금 상태와 충돌. */
+public enum ErrorCode {
+
+	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 형식이 올바르지 않습니다. 시각은 시간대를 포함해야 합니다 (예: 2026-12-02T09:00:00+09:00)."),
+	INVALID_START_TIME(HttpStatus.BAD_REQUEST, "시작 시각은 10분 단위여야 합니다."),
+	NOT_A_WEEKDAY(HttpStatus.BAD_REQUEST, "평일(월–금)에만 예약할 수 있습니다."),
+	OUTSIDE_BOOKING_HOURS(HttpStatus.BAD_REQUEST, "예약 가능 시간(09:00–13:00, 21:00–23:00, 한국 시간) 안에서 끝나야 합니다."),
+	PAST_DEADLINE(HttpStatus.BAD_REQUEST, "예약 마감(수업 전날 18:00, 한국 시간)이 지났습니다."),
+	ENROLLMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "수강 등록을 찾을 수 없습니다."),
+	LESSON_NOT_FOUND(HttpStatus.NOT_FOUND, "수업을 찾을 수 없습니다."),
+	LESSON_OVERLAP(HttpStatus.CONFLICT, "다른 수업과 시간이 겹치거나 수업 사이 10분 간격이 부족합니다."),
+	NO_LESSONS_LEFT(HttpStatus.CONFLICT, "이 수강 등록의 회차를 모두 사용했습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	ErrorCode(HttpStatus status, String message) {
+		this.status = status;
+		this.message = message;
+	}
+
+	public HttpStatus status() {
+		return status;
+	}
+
+	public String message() {
+		return message;
+	}
+
+}

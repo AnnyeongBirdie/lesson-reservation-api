@@ -24,4 +24,12 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
 			@Param("from") LocalDateTime from,
 			@Param("to") LocalDateTime to);
 
+	/** 회차를 쓰고 있는 수업 수: 예약 중(BOOKED)이거나 이미 차감된 수업. */
+	@Query("""
+			select count(l) from Lesson l
+			where l.enrollment.id = :enrollmentId
+			  and (l.status = io.github.annyeongbirdie.lessonreservation.lesson.LessonStatus.BOOKED or l.charged = true)
+			""")
+	long countUsedLessons(@Param("enrollmentId") Long enrollmentId);
+
 }
