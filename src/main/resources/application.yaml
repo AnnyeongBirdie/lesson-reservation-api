@@ -1,3 +1,10 @@
 spring:
   application:
     name: lesson-reservation-api
+  jpa:
+    hibernate:
+      # 엔티티를 보고 표를 만들거나 컬럼을 추가한다. 지우지는 않는다.
+      # 운영에서는 마이그레이션 도구(Flyway)가 더 안전하다 → 나중에.md
+      ddl-auto: update
+    # 웹 요청이 끝날 때까지 DB 연결을 붙잡아 두지 않는다 (Spring Boot 권장)
+    open-in-view: false
