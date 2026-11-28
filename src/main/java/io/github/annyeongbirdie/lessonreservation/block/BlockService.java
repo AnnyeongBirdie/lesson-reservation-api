@@ -54,7 +54,7 @@ public class BlockService {
 		List<LessonResponse> cancelled = List.of();
 		if (!conflicts.isEmpty()) {
 			List<LessonResponse> conflictList = conflicts.stream().map(LessonResponse::from).toList();
-			if (!request.cancelConflictingLessons()) {
+			if (!request.shouldCancelConflictingLessons()) {
 				throw new ApiException(ErrorCode.BLOCK_CONFLICTS_WITH_LESSONS, conflictList); // (가)
 			}
 			if (request.reason() == null || request.reason().isBlank()) {
