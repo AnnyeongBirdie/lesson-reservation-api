@@ -73,7 +73,7 @@ Java 21 · Spring Boot 4.2 · Spring Data JPA (Hibernate) · MySQL 8.4 · Gradle
 
 직접 구성한 개인 홈서버 `airserver`(Ubuntu Server)에서 운영합니다.
 
-- systemd 서비스로 실행 (부팅 시 자동 시작, 실패 시 재시작, 앱 전용 계정, 메모리 상한)
+- systemd 서비스로 실행 (부팅 시 자동 시작, 실패 시 재시작, 앱 전용 계정 `lesson`, JVM 힙 최대 512MB `-Xmx512m`)
 - 앱은 **Tailscale(VPN) 주소에서만** 열려 있고 인터넷에는 공개하지 않습니다.
 - SSH는 키 로그인만 허용 (비밀번호·root 로그인 차단)
 - DB 접속 정보는 서버의 root 전용 파일에만 있고 저장소에는 없습니다.
@@ -81,6 +81,10 @@ Java 21 · Spring Boot 4.2 · Spring Data JPA (Hibernate) · MySQL 8.4 · Gradle
 배포 서버에 Tailscale로 호출한 화면입니다 (Postman 환경 `airserver`, 주소는 변수로 가림).
 
 ![배포 서버의 빈 시간 조회: 200 OK](docs/images/05-airserver-slots.png)
+
+서버에서 서비스 상태와 설정을 확인한 화면입니다 (2026.12.3, 11.28 배포 후 4일째 실행 중).
+
+![systemctl status: active (running), enabled / Restart=on-failure, User=lesson](docs/images/06-airserver-systemctl-status.png)
 
 ## AI와 함께 개발한 방식
 
