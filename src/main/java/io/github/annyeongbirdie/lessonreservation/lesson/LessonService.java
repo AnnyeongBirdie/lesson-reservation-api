@@ -14,6 +14,7 @@ import io.github.annyeongbirdie.lessonreservation.common.ApiException;
 import io.github.annyeongbirdie.lessonreservation.common.ErrorCode;
 import io.github.annyeongbirdie.lessonreservation.enrollment.Enrollment;
 import io.github.annyeongbirdie.lessonreservation.enrollment.EnrollmentRepository;
+import io.github.annyeongbirdie.lessonreservation.schedule.ScheduleLocker;
 
 @Service
 public class LessonService {
@@ -22,23 +23,27 @@ public class LessonService {
 	private final LessonHistoryRepository historyRepository;
 	private final EnrollmentRepository enrollmentRepository;
 	private final BlockedPeriodRepository blockRepository;
+	private final ScheduleLocker scheduleLocker;
 	private final Clock clock;
 
 	public LessonService(LessonRepository lessonRepository, LessonHistoryRepository historyRepository,
-			EnrollmentRepository enrollmentRepository, BlockedPeriodRepository blockRepository, Clock clock) {
+			EnrollmentRepository enrollmentRepository, BlockedPeriodRepository blockRepository,
+			ScheduleLocker scheduleLocker, Clock clock) {
 		this.lessonRepository = lessonRepository;
 		this.historyRepository = historyRepository;
 		this.enrollmentRepository = enrollmentRepository;
 		this.blockRepository = blockRepository;
+		this.scheduleLocker = scheduleLocker;
 		this.clock = clock;
 	}
 
 	/**
 	 * 예약. 검사 순서: 등록 있음(404) → 시간 규칙(400) → 마감(400) → 남은 회차(409) → 겹침·buffer(409).
-	 * 알려진 한계: 같은 시간에 두 요청이 동시에 들어오면 둘 다 통과할 수 있다 (DB 잠금은 나중에).
+	 * 동시 요청: 맨 처음에 일정 잠금을 얻는다 → 같은 시간을 노린 두 요청 중 뒤 요청은 앞 요청의 저장을 보고 409.
 	 */
 	@Transactional
 	public LessonResponse book(Long enrollmentId, OffsetDateTime requestedStart) {
+		scheduleLocker.lock(); // 반드시 첫 줄: 잠금보다 먼저 읽으면 옛 스냅샷을 본다 (ScheduleLocker 설명)
 		Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
 				.orElseThrow(() -> new ApiException(ErrorCode.ENROLLMENT_NOT_FOUND));
 
@@ -88,6 +93,7 @@ public class LessonService {
 	 */
 	@Transactional
 	public LessonResponse reschedule(Long lessonId, OffsetDateTime requestedStart) {
+		scheduleLocker.lock(); // 반드시 첫 줄 (book과 같은 이유)
 		Lesson lesson = findLesson(lessonId);
 		Instant now = clock.instant();
 		LocalDateTime nowInSeoul = LocalDateTime.ofInstant(now, BookingTimePolicy.SEOUL);
