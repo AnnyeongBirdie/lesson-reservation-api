@@ -88,7 +88,7 @@ Java 21 · Spring Boot 4.2 · Spring Data JPA (Hibernate) · MySQL 8.4 · Gradle
 
 ## AI와 함께 개발한 방식
 
-AI(Claude)와 함께 만들었고, **AI가 제안한 코드를 그대로 쓰지 않고 이해하고 검토한 과정** 중 대표 사례 다섯 개를 [`docs/AI_REVIEW.md`](docs/AI_REVIEW.md)에 정리했습니다.
+AI(Claude)와 함께 만들었고, **AI가 제안한 코드를 그대로 쓰지 않고 이해하고 검토한 과정** 중 대표 사례 여섯 개를 [`docs/AI_REVIEW.md`](docs/AI_REVIEW.md)에 정리했습니다.
 AI가 쓴 테스트의 기대값이 틀린 경우, 테스트가 실제로는 버그를 잡지 못하는 경우, "BUILD SUCCESSFUL"인데 테스트가 실행되지 않은 경우 등을 직접 찾아 고친 과정이 들어 있습니다.
 
 ## 알려진 한계와 다음 단계
