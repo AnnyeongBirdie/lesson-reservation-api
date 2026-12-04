@@ -17,6 +17,7 @@ import io.github.annyeongbirdie.lessonreservation.lesson.LessonRepository;
 import io.github.annyeongbirdie.lessonreservation.lesson.LessonResponse;
 import io.github.annyeongbirdie.lessonreservation.lesson.LessonService;
 import io.github.annyeongbirdie.lessonreservation.lesson.LessonStatus;
+import io.github.annyeongbirdie.lessonreservation.schedule.ScheduleLocker;
 
 @Service
 public class BlockService {
@@ -24,13 +25,15 @@ public class BlockService {
 	private final BlockedPeriodRepository blockRepository;
 	private final LessonRepository lessonRepository;
 	private final LessonService lessonService;
+	private final ScheduleLocker scheduleLocker;
 	private final Clock clock;
 
 	public BlockService(BlockedPeriodRepository blockRepository, LessonRepository lessonRepository,
-			LessonService lessonService, Clock clock) {
+			LessonService lessonService, ScheduleLocker scheduleLocker, Clock clock) {
 		this.blockRepository = blockRepository;
 		this.lessonRepository = lessonRepository;
 		this.lessonService = lessonService;
+		this.scheduleLocker = scheduleLocker;
 		this.clock = clock;
 	}
 
@@ -42,6 +45,7 @@ public class BlockService {
 	 */
 	@Transactional
 	public BlockResponse create(CreateBlockRequest request) {
+		scheduleLocker.lock(); // 반드시 첫 줄: 차단과 새 예약이 동시에 들어와도 하나씩 처리
 		LocalDateTime start = request.startAt().atZoneSameInstant(BookingTimePolicy.SEOUL).toLocalDateTime();
 		LocalDateTime end = request.endAt().atZoneSameInstant(BookingTimePolicy.SEOUL).toLocalDateTime();
 		if (!start.isBefore(end)
