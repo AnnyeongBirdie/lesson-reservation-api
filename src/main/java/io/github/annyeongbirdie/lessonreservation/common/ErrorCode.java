@@ -23,7 +23,9 @@ public enum ErrorCode {
 	INVALID_BLOCK_PERIOD(HttpStatus.BAD_REQUEST, "차단 시간은 10분 단위이고, 시작이 끝보다 앞서야 합니다."),
 	BLOCK_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "겹치는 수업을 취소하려면 학생에게 보일 취소 사유가 필요합니다."),
 	BLOCK_CONFLICTS_WITH_LESSONS(HttpStatus.CONFLICT, "이 시간에 예약된 수업이 있습니다. 먼저 처리하거나, 강사 사정 취소 옵션(cancelConflictingLessons)을 쓰세요."),
-	BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 시간을 찾을 수 없습니다.");
+	BLOCK_NOT_FOUND(HttpStatus.NOT_FOUND, "차단 시간을 찾을 수 없습니다."),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "이 주소에서 지원하지 않는 HTTP 메서드입니다.");
 
 	private final HttpStatus status;
 	private final String message;
